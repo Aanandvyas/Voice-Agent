@@ -1,3 +1,13 @@
+"""
+services/order_service.py: collects everything about one order.
+
+Turns database objects into plain dictionaries that match OrderDetailsResponse
+in schemas.py. The keys must have the same names as the fields there.
+
+order.items, order.payments and so on come from the relationships in models.py.
+SQLAlchemy fetches them from the database the first time we use them.
+"""
+
 from sqlalchemy.orm import Session
 
 from crud import get_order_by_number
@@ -15,6 +25,7 @@ def get_order_details(
         customer_id
     )
 
+    # None tells the router to answer 404
     if not order:
         return None
 
@@ -28,6 +39,7 @@ def get_order_details(
             "name": order.customer.full_name
         },
 
+        # [ {...} for item in order.items ] builds one dictionary per item
         "items": [
             {
                 "product_name": item.product_name,
@@ -38,6 +50,7 @@ def get_order_details(
             for item in order.items
         ],
 
+        # All attempts, including failed ones
         "payments": [
             {
                 "status": payment.status,
@@ -49,15 +62,21 @@ def get_order_details(
 
         "shipments": [
             {
-                "status": shipment.status,
+                "carrier": shipment.carrier,
                 "tracking_number": shipment.tracking_number,
                 "tracking_url": shipment.tracking_url,
+                "status": shipment.status,
+                "estimated_delivery_at": shipment.estimated_delivery_at,
+                "shipped_at": shipment.shipped_at,
+                "delivered_at": shipment.delivered_at,
 
+                # Newest first (set by order_by in models.py)
                 "tracking_events": [
                     {
                         "status": event.status,
                         "description": event.description,
-                        "location": event.location
+                        "location": event.location,
+                        "event_at": event.event_at
                     }
                     for event in shipment.tracking_events
                 ]

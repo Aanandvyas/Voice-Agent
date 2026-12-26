@@ -1,3 +1,18 @@
+"""
+services/cancellation_service.py: the rules for cancelling an order.
+
+    check_cancellation_eligibility   looks only, changes nothing
+    submit_cancellation_request      checks again, then saves a request
+
+An order can be cancelled when it is pending or confirmed, nothing has been
+shipped, and there is no active cancellation request.
+
+Both return None when the order is not found (the router answers 404).
+
+IMPORTANT: this only RECORDS the request. orders.status does not change here.
+Another process still has to cancel the order.
+"""
+
 from sqlalchemy.orm import Session
 
 from crud import (
@@ -7,6 +22,10 @@ from crud import (
 )
 
 
+# Values in { } without a colon are a set: a list without duplicates that is
+# quick to search with "in".
+
+# To also allow cancelling while the order is being packed, add "processing"
 CANCELLABLE_ORDER_STATUSES = {
     "pending",
     "confirmed"
@@ -19,11 +38,10 @@ SHIPPED_STATUSES = {
     "delivered"
 }
 
+# Same list as the uq_active_cancellation index in the database
 ACTIVE_CANCELLATION_STATUSES = {
-    "pending",
-    "awaiting_confirmation",
+    "pending_confirmation",
     "confirmed",
-    "approved",
     "processing"
 }
 
@@ -61,6 +79,8 @@ def check_cancellation_eligibility(
         }
 
     # Step 3: Check shipment status
+    # A second safety check, in case a parcel has left but the order status
+    # was not updated.
     for shipment in order.shipments:
 
         shipment_status = (shipment.status or "").lower()
@@ -100,6 +120,7 @@ def check_cancellation_eligibility(
         "reason": "This order is eligible for cancellation."
     }
 
+
 def submit_cancellation_request(
     db: Session,
     order_number: str,
@@ -107,11 +128,12 @@ def submit_cancellation_request(
     confirmed: bool,
     reason: str | None = None
 ):
-    # Step 1: Verify customer ownership
+    # Step 1: Verify customer ownership (lock stops duplicate requests)
     order = get_order_by_number(
         db,
         order_number,
-        customer_id
+        customer_id,
+        lock=True
     )
 
     if not order:
@@ -127,6 +149,8 @@ def submit_cancellation_request(
         }
 
     # Step 3: Recheck eligibility before creating the request
+    # Time has passed since the first check, and the order may have shipped.
+    # Never trust that the caller did the check.
     eligibility = check_cancellation_eligibility(
         db,
         order_number,

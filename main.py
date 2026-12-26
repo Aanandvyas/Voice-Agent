@@ -1,5 +1,41 @@
+"""
+main.py: the starting point of the API.
+
+Start it with:   uvicorn main:app --reload
+Try it at:       http://127.0.0.1:8000/docs   (FastAPI builds this page for us)
+
+HOW ONE REQUEST TRAVELS THROUGH THE CODE
+----------------------------------------
+Example: POST /refunds/ORD-1004/requests?customer_id=1
+
+    main.py       sends the request to the right router
+      |
+    routers/      the front door: reads the URL, returns 404 if not found
+      |           (schemas.py checks the incoming data here)
+    services/     the brain: business rules, e.g. "is a refund allowed?"
+      |
+    crud.py       the only place that builds database queries
+      |
+    models.py     describes the tables, so SQLAlchemy can write the SQL
+      |
+    PostgreSQL    (the connection is set up in database.py)
+
+The answer goes back up the same way, and schemas.py checks it again on the
+way out.
+
+Why so many layers? Each file has one job. If a refund rule changes, only
+services/refund_service.py changes. If a query is slow, look in crud.py. The
+voice agent can also call the services directly, without going through HTTP.
+"""
+
 from fastapi import FastAPI
-from routers import orders, tracking, cancellations
+
+from routers import (
+    orders,
+    tracking,
+    cancellations,
+    refunds
+)
 
 
 app = FastAPI(
@@ -9,12 +45,15 @@ app = FastAPI(
 )
 
 
-# Register API routers
+# Register all routers. A router that is not listed here does not exist for the
+# API: every one of its URLs returns 404.
 app.include_router(orders.router)
 app.include_router(tracking.router)
 app.include_router(cancellations.router)
+app.include_router(refunds.router)
 
 
+# Simple check that the server is running. It does not touch the database.
 @app.get("/")
 def home():
     return {
