@@ -1,27 +1,22 @@
-from sqlalchemy import text
-from database import engine
+from fastapi import FastAPI
+from routers import orders, tracking, cancellations
 
-try:
-    with engine.connect() as connection:
 
-        result = connection.execute(
-            text("""
-                SELECT table_name
-                FROM information_schema.tables
-                WHERE table_schema = 'public'
-                ORDER BY table_name
-            """)
-        )
+app = FastAPI(
+    title="Customer Support Voice Agent API",
+    description="Backend APIs for customer support operations",
+    version="1.0.0"
+)
 
-        print("Connected successfully!")
 
-        print("Available tables:")
+# Register API routers
+app.include_router(orders.router)
+app.include_router(tracking.router)
+app.include_router(cancellations.router)
 
-        for row in result:
-            print(row[0])
 
-except Exception as e:
-    print("Database connection failed:", e)
-
-finally:
-    engine.dispose()
+@app.get("/")
+def home():
+    return {
+        "message": "Customer Support API is running"
+    }
