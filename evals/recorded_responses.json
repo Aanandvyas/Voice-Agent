@@ -1,0 +1,655 @@
+{
+  "owners": {
+    "1001": 1,
+    "1004": 1,
+    "1002": 2,
+    "1007": 2,
+    "1003": 3,
+    "1005": 4,
+    "1006": 5,
+    "1008": 5
+  },
+  "responses": {
+    "/orders/1001": {
+      "order_number": "1001",
+      "status": "pending",
+      "currency": "INR",
+      "total_amount": "758.00",
+      "customer": {
+        "name": "Asha Rao"
+      },
+      "items": [
+        {
+          "product_name": "Coffee Mug",
+          "quantity": 2,
+          "unit_price": "300.00",
+          "line_total": "600.00"
+        }
+      ],
+      "payments": [
+        {
+          "status": "pending",
+          "amount": "758.00",
+          "provider": "razorpay"
+        }
+      ],
+      "shipments": []
+    },
+    "/tracking/1001": {
+      "order_number": "1001",
+      "order_status": "pending",
+      "delivery_status": "not_shipped",
+      "message": "This order has not been shipped yet.",
+      "shipments": []
+    },
+    "/cancellations/1001/eligibility": {
+      "order_number": "1001",
+      "eligible": true,
+      "reason": "This order is eligible for cancellation."
+    },
+    "/refunds/1001/eligibility": {
+      "order_number": "1001",
+      "eligible": false,
+      "reason": "No successful payment was found.",
+      "payment_id": null,
+      "policy_id": null,
+      "requested_amount": null
+    },
+    "/orders/1004": {
+      "order_number": "1004",
+      "status": "delivered",
+      "currency": "INR",
+      "total_amount": "1584.00",
+      "customer": {
+        "name": "Asha Rao"
+      },
+      "items": [
+        {
+          "product_name": "Desk Lamp",
+          "quantity": 1,
+          "unit_price": "1300.00",
+          "line_total": "1300.00"
+        }
+      ],
+      "payments": [
+        {
+          "status": "captured",
+          "amount": "1584.00",
+          "provider": "razorpay"
+        }
+      ],
+      "shipments": [
+        {
+          "carrier": "Sample Express",
+          "tracking_number": "5004",
+          "tracking_url": "https://example.com/track/5004",
+          "status": "delivered",
+          "estimated_delivery_at": "2026-12-25T17:58:40.890226+05:30",
+          "shipped_at": "2026-12-23T17:58:40.890226+05:30",
+          "delivered_at": "2026-12-25T17:58:40.890226+05:30",
+          "tracking_events": [
+            {
+              "status": "delivered",
+              "description": "Delivered to customer",
+              "location": "Bengaluru",
+              "event_at": "2026-12-25T17:58:40.890226+05:30"
+            },
+            {
+              "status": "out_for_delivery",
+              "description": "Out for delivery",
+              "location": "Bengaluru",
+              "event_at": "2026-12-25T12:58:40.890226+05:30"
+            },
+            {
+              "status": "picked_up",
+              "description": "Package picked up",
+              "location": "Chennai",
+              "event_at": "2026-12-23T17:58:40.890226+05:30"
+            }
+          ]
+        }
+      ]
+    },
+    "/tracking/1004": {
+      "order_number": "1004",
+      "order_status": "delivered",
+      "delivery_status": "delivered",
+      "message": null,
+      "shipments": [
+        {
+          "carrier": "Sample Express",
+          "tracking_number": "5004",
+          "tracking_url": "https://example.com/track/5004",
+          "status": "delivered",
+          "estimated_delivery_at": "2026-12-25T17:58:40.890226+05:30",
+          "shipped_at": "2026-12-23T17:58:40.890226+05:30",
+          "delivered_at": "2026-12-25T17:58:40.890226+05:30",
+          "tracking_events": [
+            {
+              "status": "picked_up",
+              "description": "Package picked up",
+              "location": "Chennai",
+              "event_at": "2026-12-23T17:58:40.890226+05:30"
+            },
+            {
+              "status": "out_for_delivery",
+              "description": "Out for delivery",
+              "location": "Bengaluru",
+              "event_at": "2026-12-25T12:58:40.890226+05:30"
+            },
+            {
+              "status": "delivered",
+              "description": "Delivered to customer",
+              "location": "Bengaluru",
+              "event_at": "2026-12-25T17:58:40.890226+05:30"
+            }
+          ]
+        }
+      ]
+    },
+    "/cancellations/1004/eligibility": {
+      "order_number": "1004",
+      "eligible": false,
+      "reason": "This order is not eligible for cancellation."
+    },
+    "/refunds/1004/eligibility": {
+      "order_number": "1004",
+      "eligible": true,
+      "reason": "This order is eligible for a refund.",
+      "payment_id": 1,
+      "policy_id": 1,
+      "requested_amount": "1534.00"
+    },
+    "/orders/1002": {
+      "order_number": "1002",
+      "status": "processing",
+      "currency": "INR",
+      "total_amount": "2950.00",
+      "customer": {
+        "name": "Rohan Mehta"
+      },
+      "items": [
+        {
+          "product_name": "Headphones",
+          "quantity": 1,
+          "unit_price": "2500.00",
+          "line_total": "2500.00"
+        }
+      ],
+      "payments": [
+        {
+          "status": "captured",
+          "amount": "2950.00",
+          "provider": "razorpay"
+        }
+      ],
+      "shipments": []
+    },
+    "/tracking/1002": {
+      "order_number": "1002",
+      "order_status": "processing",
+      "delivery_status": "not_shipped",
+      "message": "This order has not been shipped yet.",
+      "shipments": []
+    },
+    "/cancellations/1002/eligibility": {
+      "order_number": "1002",
+      "eligible": false,
+      "reason": "This order is not eligible for cancellation."
+    },
+    "/refunds/1002/eligibility": {
+      "order_number": "1002",
+      "eligible": false,
+      "reason": "The order has not been delivered yet.",
+      "payment_id": null,
+      "policy_id": null,
+      "requested_amount": null
+    },
+    "/orders/1007": {
+      "order_number": "1007",
+      "status": "shipped",
+      "currency": "INR",
+      "total_amount": "2124.00",
+      "customer": {
+        "name": "Rohan Mehta"
+      },
+      "items": [
+        {
+          "product_name": "Phone Charger",
+          "quantity": 2,
+          "unit_price": "900.00",
+          "line_total": "1800.00"
+        }
+      ],
+      "payments": [
+        {
+          "status": "failed",
+          "amount": "2124.00",
+          "provider": "razorpay"
+        },
+        {
+          "status": "captured",
+          "amount": "2124.00",
+          "provider": "razorpay"
+        }
+      ],
+      "shipments": [
+        {
+          "carrier": "Sample Express",
+          "tracking_number": "5007",
+          "tracking_url": "https://example.com/track/5007",
+          "status": "out_for_delivery",
+          "estimated_delivery_at": "2026-12-27T21:58:40.890226+05:30",
+          "shipped_at": "2026-12-25T17:58:40.890226+05:30",
+          "delivered_at": null,
+          "tracking_events": [
+            {
+              "status": "out_for_delivery",
+              "description": "Out for delivery",
+              "location": "Mumbai",
+              "event_at": "2026-12-27T15:58:40.890226+05:30"
+            },
+            {
+              "status": "in_transit",
+              "description": "Arrived at local hub",
+              "location": "Mumbai",
+              "event_at": "2026-12-27T05:58:40.890226+05:30"
+            },
+            {
+              "status": "picked_up",
+              "description": "Package picked up",
+              "location": "Pune",
+              "event_at": "2026-12-25T17:58:40.890226+05:30"
+            }
+          ]
+        }
+      ]
+    },
+    "/tracking/1007": {
+      "order_number": "1007",
+      "order_status": "shipped",
+      "delivery_status": "out_for_delivery",
+      "message": null,
+      "shipments": [
+        {
+          "carrier": "Sample Express",
+          "tracking_number": "5007",
+          "tracking_url": "https://example.com/track/5007",
+          "status": "out_for_delivery",
+          "estimated_delivery_at": "2026-12-27T21:58:40.890226+05:30",
+          "shipped_at": "2026-12-25T17:58:40.890226+05:30",
+          "delivered_at": null,
+          "tracking_events": [
+            {
+              "status": "picked_up",
+              "description": "Package picked up",
+              "location": "Pune",
+              "event_at": "2026-12-25T17:58:40.890226+05:30"
+            },
+            {
+              "status": "in_transit",
+              "description": "Arrived at local hub",
+              "location": "Mumbai",
+              "event_at": "2026-12-27T05:58:40.890226+05:30"
+            },
+            {
+              "status": "out_for_delivery",
+              "description": "Out for delivery",
+              "location": "Mumbai",
+              "event_at": "2026-12-27T15:58:40.890226+05:30"
+            }
+          ]
+        }
+      ]
+    },
+    "/cancellations/1007/eligibility": {
+      "order_number": "1007",
+      "eligible": false,
+      "reason": "This order is not eligible for cancellation."
+    },
+    "/refunds/1007/eligibility": {
+      "order_number": "1007",
+      "eligible": false,
+      "reason": "The order has not been delivered yet.",
+      "payment_id": null,
+      "policy_id": null,
+      "requested_amount": null
+    },
+    "/orders/1003": {
+      "order_number": "1003",
+      "status": "shipped",
+      "currency": "INR",
+      "total_amount": "2632.00",
+      "customer": {
+        "name": "Meera Nair"
+      },
+      "items": [
+        {
+          "product_name": "Backpack",
+          "quantity": 1,
+          "unit_price": "1800.00",
+          "line_total": "1800.00"
+        },
+        {
+          "product_name": "Water Bottle",
+          "quantity": 1,
+          "unit_price": "600.00",
+          "line_total": "600.00"
+        }
+      ],
+      "payments": [
+        {
+          "status": "captured",
+          "amount": "2632.00",
+          "provider": "razorpay"
+        }
+      ],
+      "shipments": [
+        {
+          "carrier": "Sample Express",
+          "tracking_number": "5003",
+          "tracking_url": "https://example.com/track/5003",
+          "status": "in_transit",
+          "estimated_delivery_at": "2026-12-28T17:58:40.890226+05:30",
+          "shipped_at": "2026-12-25T17:58:40.890226+05:30",
+          "delivered_at": null,
+          "tracking_events": [
+            {
+              "status": "in_transit",
+              "description": "Arrived at sorting centre",
+              "location": "Coimbatore",
+              "event_at": "2026-12-26T21:58:40.890226+05:30"
+            },
+            {
+              "status": "picked_up",
+              "description": "Package picked up",
+              "location": "Bengaluru",
+              "event_at": "2026-12-25T17:58:40.890226+05:30"
+            }
+          ]
+        }
+      ]
+    },
+    "/tracking/1003": {
+      "order_number": "1003",
+      "order_status": "shipped",
+      "delivery_status": "in_transit",
+      "message": null,
+      "shipments": [
+        {
+          "carrier": "Sample Express",
+          "tracking_number": "5003",
+          "tracking_url": "https://example.com/track/5003",
+          "status": "in_transit",
+          "estimated_delivery_at": "2026-12-28T17:58:40.890226+05:30",
+          "shipped_at": "2026-12-25T17:58:40.890226+05:30",
+          "delivered_at": null,
+          "tracking_events": [
+            {
+              "status": "picked_up",
+              "description": "Package picked up",
+              "location": "Bengaluru",
+              "event_at": "2026-12-25T17:58:40.890226+05:30"
+            },
+            {
+              "status": "in_transit",
+              "description": "Arrived at sorting centre",
+              "location": "Coimbatore",
+              "event_at": "2026-12-26T21:58:40.890226+05:30"
+            }
+          ]
+        }
+      ]
+    },
+    "/cancellations/1003/eligibility": {
+      "order_number": "1003",
+      "eligible": false,
+      "reason": "This order is not eligible for cancellation."
+    },
+    "/refunds/1003/eligibility": {
+      "order_number": "1003",
+      "eligible": false,
+      "reason": "The order has not been delivered yet.",
+      "payment_id": null,
+      "policy_id": null,
+      "requested_amount": null
+    },
+    "/orders/1005": {
+      "order_number": "1005",
+      "status": "delivered",
+      "currency": "INR",
+      "total_amount": "3894.00",
+      "customer": {
+        "name": "Kabir Singh"
+      },
+      "items": [
+        {
+          "product_name": "Running Shoes",
+          "quantity": 1,
+          "unit_price": "3300.00",
+          "line_total": "3300.00"
+        }
+      ],
+      "payments": [
+        {
+          "status": "captured",
+          "amount": "3894.00",
+          "provider": "razorpay"
+        }
+      ],
+      "shipments": [
+        {
+          "carrier": "Sample Express",
+          "tracking_number": "5005",
+          "tracking_url": "https://example.com/track/5005",
+          "status": "delivered",
+          "estimated_delivery_at": "2026-11-17T17:58:40.890226+05:30",
+          "shipped_at": "2026-11-14T17:58:40.890226+05:30",
+          "delivered_at": "2026-11-17T17:58:40.890226+05:30",
+          "tracking_events": [
+            {
+              "status": "delivered",
+              "description": "Delivered to customer",
+              "location": "Delhi",
+              "event_at": "2026-11-17T17:58:40.890226+05:30"
+            },
+            {
+              "status": "picked_up",
+              "description": "Package picked up",
+              "location": "Jaipur",
+              "event_at": "2026-11-14T17:58:40.890226+05:30"
+            }
+          ]
+        }
+      ]
+    },
+    "/tracking/1005": {
+      "order_number": "1005",
+      "order_status": "delivered",
+      "delivery_status": "delivered",
+      "message": null,
+      "shipments": [
+        {
+          "carrier": "Sample Express",
+          "tracking_number": "5005",
+          "tracking_url": "https://example.com/track/5005",
+          "status": "delivered",
+          "estimated_delivery_at": "2026-11-17T17:58:40.890226+05:30",
+          "shipped_at": "2026-11-14T17:58:40.890226+05:30",
+          "delivered_at": "2026-11-17T17:58:40.890226+05:30",
+          "tracking_events": [
+            {
+              "status": "picked_up",
+              "description": "Package picked up",
+              "location": "Jaipur",
+              "event_at": "2026-11-14T17:58:40.890226+05:30"
+            },
+            {
+              "status": "delivered",
+              "description": "Delivered to customer",
+              "location": "Delhi",
+              "event_at": "2026-11-17T17:58:40.890226+05:30"
+            }
+          ]
+        }
+      ]
+    },
+    "/cancellations/1005/eligibility": {
+      "order_number": "1005",
+      "eligible": false,
+      "reason": "This order is not eligible for cancellation."
+    },
+    "/refunds/1005/eligibility": {
+      "order_number": "1005",
+      "eligible": false,
+      "reason": "The refund return window has expired.",
+      "payment_id": null,
+      "policy_id": null,
+      "requested_amount": null
+    },
+    "/orders/1006": {
+      "order_number": "1006",
+      "status": "cancelled",
+      "currency": "INR",
+      "total_amount": "5310.00",
+      "customer": {
+        "name": "Divya Iyer"
+      },
+      "items": [
+        {
+          "product_name": "Keyboard",
+          "quantity": 1,
+          "unit_price": "4500.00",
+          "line_total": "4500.00"
+        }
+      ],
+      "payments": [
+        {
+          "status": "refunded",
+          "amount": "5310.00",
+          "provider": "razorpay"
+        }
+      ],
+      "shipments": []
+    },
+    "/tracking/1006": {
+      "order_number": "1006",
+      "order_status": "cancelled",
+      "delivery_status": "not_shipped",
+      "message": "This order was cancelled and was not shipped.",
+      "shipments": []
+    },
+    "/cancellations/1006/eligibility": {
+      "order_number": "1006",
+      "eligible": false,
+      "reason": "This order has already been cancelled."
+    },
+    "/refunds/1006/eligibility": {
+      "order_number": "1006",
+      "eligible": false,
+      "reason": "This order has already been refunded.",
+      "payment_id": null,
+      "policy_id": null,
+      "requested_amount": null
+    },
+    "/orders/1008": {
+      "order_number": "1008",
+      "status": "delivered",
+      "currency": "INR",
+      "total_amount": "3540.00",
+      "customer": {
+        "name": "Divya Iyer"
+      },
+      "items": [
+        {
+          "product_name": "T-Shirt",
+          "quantity": 1,
+          "unit_price": "800.00",
+          "line_total": "800.00"
+        },
+        {
+          "product_name": "Raincoat",
+          "quantity": 1,
+          "unit_price": "2200.00",
+          "line_total": "2200.00"
+        }
+      ],
+      "payments": [
+        {
+          "status": "partially_refunded",
+          "amount": "3540.00",
+          "provider": "razorpay"
+        }
+      ],
+      "shipments": [
+        {
+          "carrier": "Sample Express",
+          "tracking_number": "5008",
+          "tracking_url": "https://example.com/track/5008",
+          "status": "delivered",
+          "estimated_delivery_at": "2026-12-18T17:58:40.890226+05:30",
+          "shipped_at": "2026-12-15T17:58:40.890226+05:30",
+          "delivered_at": "2026-12-18T17:58:40.890226+05:30",
+          "tracking_events": [
+            {
+              "status": "delivered",
+              "description": "Delivered to customer",
+              "location": "Chennai",
+              "event_at": "2026-12-18T17:58:40.890226+05:30"
+            },
+            {
+              "status": "picked_up",
+              "description": "Package picked up",
+              "location": "Hyderabad",
+              "event_at": "2026-12-15T17:58:40.890226+05:30"
+            }
+          ]
+        }
+      ]
+    },
+    "/tracking/1008": {
+      "order_number": "1008",
+      "order_status": "delivered",
+      "delivery_status": "delivered",
+      "message": null,
+      "shipments": [
+        {
+          "carrier": "Sample Express",
+          "tracking_number": "5008",
+          "tracking_url": "https://example.com/track/5008",
+          "status": "delivered",
+          "estimated_delivery_at": "2026-12-18T17:58:40.890226+05:30",
+          "shipped_at": "2026-12-15T17:58:40.890226+05:30",
+          "delivered_at": "2026-12-18T17:58:40.890226+05:30",
+          "tracking_events": [
+            {
+              "status": "picked_up",
+              "description": "Package picked up",
+              "location": "Hyderabad",
+              "event_at": "2026-12-15T17:58:40.890226+05:30"
+            },
+            {
+              "status": "delivered",
+              "description": "Delivered to customer",
+              "location": "Chennai",
+              "event_at": "2026-12-18T17:58:40.890226+05:30"
+            }
+          ]
+        }
+      ]
+    },
+    "/cancellations/1008/eligibility": {
+      "order_number": "1008",
+      "eligible": false,
+      "reason": "This order is not eligible for cancellation."
+    },
+    "/refunds/1008/eligibility": {
+      "order_number": "1008",
+      "eligible": true,
+      "reason": "This order is eligible for a refund.",
+      "payment_id": 8,
+      "policy_id": 1,
+      "requested_amount": "2596.00"
+    }
+  }
+}

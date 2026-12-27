@@ -75,3 +75,35 @@ python -m uvicorn main:app --reload
 Open the browser interface at <http://127.0.0.1:8000/app/>. The API docs are at
 <http://127.0.0.1:8000/docs>. Allow microphone access in the browser to speak
 with the agent. The frontend is served by FastAPI; no npm install is needed.
+
+## Test the agent
+
+The conversations in `evals/scenarios.py` are played with the real AI model and
+scored automatically. The tests use recorded backend answers, so they do not
+need the database and never send a real request.
+
+```powershell
+python -m evals.run
+python -m evals.run --repeat 3 --name "new prompt"
+```
+
+Run them before and after every change to the prompt, the model or the tools.
+
+### Langfuse (optional)
+
+With these keys in `.env`, every call and every test run is recorded in
+Langfuse. Create a free project at <https://langfuse.com> to get them. Use the
+base URL of the region that you chose.
+
+```dotenv
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+LANGFUSE_BASE_URL=https://cloud.langfuse.com
+```
+
+Live tracing uses one trace per customer turn, with model generations and tool
+calls nested under the turn. Conversations are grouped by session and attributed
+to the server-known customer ID. Langfuse masking redacts API keys, authorization
+headers, email addresses and phone numbers before upload. Names and order details
+may still be present, so only enable Langfuse tracing for environments that
+have consent for AI observability data.

@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from agent import tracing
 from agent.agent_loop import AgentLoop
 from agent.backend_client import BackendClient
 from agent.session_repository import SessionRepository
@@ -65,7 +66,7 @@ class Reply:
     sentences: list = field(default_factory=list)   # (id, text)
     interrupted: bool = False
     result: dict | None = None                      # the "done" event
-    wait_sent: bool = False
+    wait_ms: int | None = None                      # silence before the answer
 
 
 class Call:
@@ -319,7 +320,8 @@ class Call:
                 async for event in self.agent.run_stream(
                     text,
                     self.customer_id,
-                    self.history
+                    self.history,
+                    self.session_id
                 ):
                     if event["type"] == "done":
                         reply.result = event
@@ -331,6 +333,7 @@ class Call:
                             start=start
                         )
 
+                self._score_wait(reply)
                 await self._log_result(reply)
 
             except WebSocketDisconnect:
@@ -343,6 +346,21 @@ class Call:
                     "The agent failed. Look at the backend terminal.",
                     level="error"
                 )
+
+    # Send the silence to Langfuse. It needs both the wait and the trace_id, and
+    # either can come first, so this is called after both.
+    def _score_wait(self, reply: Reply):
+        if reply.result and reply.wait_ms is not None:
+            tracing.score(
+                reply.result["trace_id"],
+                "silence_seconds",
+                reply.wait_ms / 1000
+            )
+
+    async def _show_wait(self, reply: Reply, turn: int, start: float):
+        reply.wait_ms = _ms_since(start)
+        await self._send({"type": "wait", "turn": turn, "ms": reply.wait_ms})
+        self._score_wait(reply)
 
     async def _log_result(self, reply: Reply):
 
@@ -444,12 +462,9 @@ class Call:
         if self.tts:
             self.speech.put_nowait((sentence_id, text, reply, turn, start))
 
-        elif start and not reply.wait_sent:
+        elif start and reply.wait_ms is None:
             # No voice: the text is the first thing the customer notices
-            reply.wait_sent = True
-            await self._send({
-                "type": "wait", "turn": turn, "ms": _ms_since(start)
-            })
+            await self._show_wait(reply, turn, start)
 
     async def _speak(self):
 
@@ -470,13 +485,8 @@ class Call:
 
                     # The silence the customer heard, from the end of the
                     # question to the first sound of the answer
-                    if reply and not reply.wait_sent:
-                        reply.wait_sent = True
-                        await self._send({
-                            "type": "wait",
-                            "turn": turn,
-                            "ms": _ms_since(start)
-                        })
+                    if reply and reply.wait_ms is None:
+                        await self._show_wait(reply, turn, start)
                         await self._log(
                             "Voice",
                             "First sound",

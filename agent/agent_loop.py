@@ -52,8 +52,9 @@ import time
 
 from dotenv import load_dotenv
 from httpx2 import Limits
-from openai import AsyncOpenAI, DefaultAsyncHttpxClient
+from openai.types import CompletionUsage
 
+from agent import tracing
 from agent.prompts import SYSTEM_PROMPT
 from agent.sentence_splitter import SentenceSplitter
 from agent.tool_definitions import TOOL_DEFINITIONS
@@ -117,7 +118,9 @@ class AgentLoop:
         # Groq accepts the same requests as OpenAI, so we use the OpenAI library
         # and only change the address. The timeout is short because a customer
         # on a voice call will not wait a minute.
-        self.client = AsyncOpenAI(
+        openai = tracing.get_openai()
+
+        self.client = openai.AsyncOpenAI(
             base_url="https://api.groq.com/openai/v1",
             api_key=api_key,
             timeout=15.0,
@@ -125,7 +128,7 @@ class AgentLoop:
             # Opening a secure connection takes several trips to Groq. The
             # library normally drops it after 5 idle seconds, and a customer
             # often talks longer than that. So we keep it for 2 minutes.
-            http_client=DefaultAsyncHttpxClient(
+            http_client=openai.DefaultAsyncHttpxClient(
                 limits=Limits(keepalive_expiry=120.0)
             )
         )
@@ -146,11 +149,18 @@ class AgentLoop:
         self,
         tool_call: dict,
         customer_id: int,
-        messages: list
+        messages: list,
+        turn: tracing.Turn
     ):
 
         start = time.perf_counter()
         tool_name = tool_call["function"]["name"]
+
+        step = turn.step(
+            tool_name,
+            "tool",
+            input=tool_call["function"]["arguments"]
+        )
 
         # The arguments arrive as text and can be broken JSON. We report that
         # to the model, so it can try again.
@@ -169,6 +179,11 @@ class AgentLoop:
                 customer_id=customer_id,
                 messages=messages
             )
+
+        step.end(
+            tool_result,
+            error=None if tool_result.get("ok") else tool_result.get("error")
+        )
 
         return {
             "tool": tool_name,
@@ -198,20 +213,64 @@ class AgentLoop:
             if piece.function and piece.function.arguments:
                 call["function"]["arguments"] += piece.function.arguments
 
+    # Groq can put the token count in its own field x_groq instead of usage.
+    # Langfuse only looks in usage, so copy it there.
+    @staticmethod
+    def _fix_usage(chunk):
+
+        extra = getattr(chunk, "x_groq", None)
+        usage = extra.get("usage") if isinstance(extra, dict) else None
+
+        if chunk.usage is None and usage:
+            read = usage.get("prompt_tokens") or 0
+            written = usage.get("completion_tokens") or 0
+
+            chunk.usage = CompletionUsage(
+                prompt_tokens=read,
+                completion_tokens=written,
+                total_tokens=read + written
+            )
+
     # customer_id must come from our own session, never from the model or from
     # what the customer says.
     #
     # This is a generator: yield hands over one event and then continues here.
     # Read it with:   async for event in agent.run_stream(...)
+    #
+    # session_id is only used to group the turns of one call in Langfuse.
     async def run_stream(
         self,
         user_message: str,
         customer_id: int,
-        conversation_history: list | None = None
+        conversation_history: list | None = None,
+        session_id: str | None = None
     ):
 
         if not user_message.strip():
             raise ValueError("User message cannot be empty.")
+
+        turn = tracing.Turn(user_message, customer_id, session_id)
+
+        # finally also runs when the customer hangs up halfway
+        try:
+            async for event in self._run_turn(
+                user_message,
+                customer_id,
+                conversation_history,
+                turn
+            ):
+                yield event
+        finally:
+            turn.end()
+
+    # The real work of run_stream. turn records it for Langfuse.
+    async def _run_turn(
+        self,
+        user_message: str,
+        customer_id: int,
+        conversation_history: list | None,
+        turn: tracing.Turn
+    ):
 
         turn_start = time.perf_counter()
 
@@ -266,13 +325,15 @@ class AgentLoop:
 
             timings["total_ms"] = _ms_since(turn_start)
             logger.info("Turn timings: %s", timings)
+            turn.end(response, timings)
 
             return {
                 "type": "done",
                 "response": response,
                 "tools_used": tools_used,
                 "conversation_history": messages[1:],
-                "timings": timings
+                "timings": timings,
+                "trace_id": turn.trace_id
             }
 
         # The limit stops the model from asking for tools forever
@@ -286,21 +347,25 @@ class AgentLoop:
             tool_calls = {}
 
             try:
-                stream = await self.client.chat.completions.create(
-                    model=self.model,
-                    messages=messages,
-                    tools=TOOL_DEFINITIONS,
-                    tool_choice="auto",
-                    temperature=0,
-                    stream=True,
-                    **self.model_options
-                )
+                with turn.recording():
+                    stream = await self.client.chat.completions.create(
+                        model=self.model,
+                        messages=messages,
+                        tools=TOOL_DEFINITIONS,
+                        tool_choice="auto",
+                        temperature=0,
+                        stream=True,
+                        **self.model_options,
+                        **turn.request_options(round_number)
+                    )
 
                 # async with closes the connection, also if we stop early
                 # because the customer interrupts
                 async with stream:
 
                     async for chunk in stream:
+
+                        self._fix_usage(chunk)
 
                         if not chunk.choices:
                             continue
@@ -394,7 +459,7 @@ class AgentLoop:
             # in the same order as the calls. Also safe for the submit tools:
             # the backend locks the order, so nothing is saved twice.
             results = await asyncio.gather(*[
-                self._run_tool(call, customer_id, messages)
+                self._run_tool(call, customer_id, messages, turn)
                 for call in calls
             ])
 
@@ -432,7 +497,8 @@ class AgentLoop:
         self,
         user_message: str,
         customer_id: int,
-        conversation_history: list | None = None
+        conversation_history: list | None = None,
+        session_id: str | None = None
     ):
 
         result = None
@@ -440,7 +506,8 @@ class AgentLoop:
         async for event in self.run_stream(
             user_message,
             customer_id,
-            conversation_history
+            conversation_history,
+            session_id
         ):
             if event["type"] == "done":
                 result = event

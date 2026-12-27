@@ -16,6 +16,7 @@ from database import SessionLocal
 from agent.session_repository import SessionRepository
 from agent.backend_client import BackendClient
 from agent.tool_executor import ToolExecutor
+from agent import tracing
 from agent.agent_loop import AgentLoop
 
 
@@ -50,7 +51,8 @@ async def main():
             async for event in agent.run_stream(
                 message,
                 customer_id,
-                history
+                history,
+                session_id
             ):
                 if event["type"] != "done":
                     print("AGENT:", event["text"], flush=True)
@@ -79,6 +81,7 @@ async def main():
         await agent.close()
         await backend.close()
         db.close()
+        tracing.flush()
 
 
 if __name__ == "__main__":
