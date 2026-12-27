@@ -42,7 +42,7 @@ function add(parent, tag, className, text) {
 // ---------- Timeline ----------
 
 let turns = new Map();     // turn number -> the elements of that row
-let sentences = new Map(); // sentence id -> its element
+let sentences = new Map(); // sentence id -> its element and turn
 let partial = null;        // the row that shows words while they are spoken
 
 // Follow the conversation, but not if the person scrolled up to read
@@ -82,7 +82,7 @@ function showPartial(text) {
 function showAgent({ turn, id, text, kind }) {
   const { said } = getTurn(turn);
   const line = add(said, "p", kind === "filler" ? "agent filler" : "agent", text);
-  sentences.set(id, line);
+  sentences.set(id, { line, turn });
 }
 
 function showWait({ turn, ms }) {
@@ -113,75 +113,55 @@ function showLog({ turn, source, text, ms, detail, level }) {
 
 // ---------- Playing the agent's voice ----------
 
-class Player {
+// The playing itself happens in player.js, in the browser's audio thread. There
+// it cannot be disturbed by the page, for example while logs are added.
+async function openPlayer(context) {
+  await context.audioWorklet.addModule("player.js");
 
-  constructor() {
-    this.context = new AudioContext({ sampleRate: SAMPLE_RATE });
-    this.nextStart = 0;     // when the next piece must start
-    this.pieces = new Set(); // pieces that are playing or waiting
-    this.current = null;    // the sentence that is arriving now
-    this.waiting = [];      // sentences not yet reported to the backend
-  }
+  const node = new AudioWorkletNode(context, "player", {
+    numberOfInputs: 0,
+    outputChannelCount: [1]
+  });
+  node.connect(context.destination);
 
-  startSentence(id) {
-    this.current = { id, start: null, end: null, complete: false };
-    this.waiting.push(this.current);
-  }
+  let heard = []; // sentences that were played, not yet reported
 
-  endSentence(id) {
-    const sentence = this.waiting.find((item) => item.id === id);
-    if (sentence) sentence.complete = true;
-  }
+  node.port.onmessage = ({ data }) => {
 
-  play(bytes) {
-    if (!this.current || !bytes.byteLength) return;
+    if (data.type === "finished") heard.push(data.id);
 
-    const samples = new Int16Array(bytes);
-    const buffer = this.context.createBuffer(1, samples.length, SAMPLE_RATE);
-    const channel = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) channel[i] = samples[i] / 32768;
-
-    const piece = this.context.createBufferSource();
-    piece.buffer = buffer;
-    piece.connect(this.context.destination);
-
-    // Each piece starts exactly when the one before it ends
-    const start = Math.max(this.nextStart, this.context.currentTime + 0.03);
-    piece.start(start);
-    this.nextStart = start + buffer.duration;
-
-    this.current.start ??= start;
-    this.current.end = this.nextStart;
-
-    this.pieces.add(piece);
-    piece.onended = () => this.pieces.delete(piece);
-  }
-
-  // Silence now. Returns the ids that were heard and those that were not.
-  stop() {
-    const now = this.context.currentTime;
-    const heard = [];
-    const unheard = [];
-
-    for (const { id, start, end, complete } of this.waiting) {
-      const enough = complete && now >= start + (end - start) * HEARD;
-      (enough ? heard : unheard).push(id);
+    if (data.type === "gap") {
+      follow(() => showLog({
+        turn: sentences.get(data.id)?.turn ?? 0,
+        source: "Voice",
+        text: "Sound came too late, gap",
+        ms: data.ms,
+        level: "error"
+      }));
     }
 
-    for (const piece of this.pieces) piece.stop();
+    if (data.type === "stopped") {
+      for (const { id, part } of data.sentences) {
+        if (part >= HEARD) heard.push(id);
+        else sentences.get(id)?.line.classList.add("unheard");
+      }
+      if (socket?.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "stopped", heard }));
+      }
+      heard = [];
+    }
+  };
 
-    this.pieces.clear();
-    this.waiting = [];
-    this.current = null;
-    this.nextStart = 0;
-
-    return { heard, unheard };
-  }
-
-  close() {
-    this.stop();
-    this.context.close();
-  }
+  return {
+    start: (id) => node.port.postMessage({ type: "start", id }),
+    end: (id) => node.port.postMessage({ type: "end", id }),
+    stop: () => node.port.postMessage({ type: "stop" }),
+    play(bytes) {
+      const samples = new Int16Array(bytes);
+      if (samples.length) node.port.postMessage({ type: "piece", samples });
+    },
+    close: () => context.close()
+  };
 }
 
 
@@ -258,15 +238,9 @@ function onMessage({ data }) {
       }
       break;
 
-    case "stop_audio": {
-      const { heard, unheard } = player.stop();
-      for (const id of unheard) sentences.get(id)?.classList.add("unheard");
-      socket.send(JSON.stringify({ type: "stopped", heard }));
-      break;
-    }
-
-    case "audio_start": player.startSentence(message.id); break;
-    case "audio_end": player.endSentence(message.id); break;
+    case "stop_audio": player.stop(); break;
+    case "audio_start": player.start(message.id); break;
+    case "audio_end": player.end(message.id); break;
 
     case "customer_partial": follow(() => showPartial(message.text)); break;
     case "agent": follow(() => showAgent(message)); break;
@@ -289,9 +263,15 @@ async function startCall() {
   failed = false;
   setStatus("Connecting");
 
-  // Browsers only allow sound after a click, so this must happen here
-  player = new Player();
-  player.context.resume();
+  // Browsers only allow sound after a click, so this must happen here.
+  // "balanced" gives the computer more time per piece than the default, which
+  // prevents crackling on a busy laptop.
+  const context = new AudioContext({
+    sampleRate: SAMPLE_RATE,
+    latencyHint: "balanced"
+  });
+  context.resume();
+  player = await openPlayer(context);
 
   try {
     microphone = await openMicrophone();
