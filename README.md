@@ -1,24 +1,77 @@
-﻿﻿# Customer-Support-Voice-Agent
+# Customer-Support-Voice-Agent
 
-Capabilities:
-1. Greet customers.
-2. Collect an order ID.
-3. Fetch order details.
-4. Explain delivery status.
-5. Create support tickets.
-6. Transfer to human support.
+This is a small customer-support voice agent with a browser interface. It uses
+FastAPI for the backend, PostgreSQL for orders and chat history, Groq for the
+agent, and Deepgram for speech recognition and speech output.
 
-Restrictions:
-1. Cannot access another customer's order.
-2. Cannot invent delivery information.
-3. Cannot cancel an order without confirmation.
+The agent can look up order and tracking details, check cancellation or refund
+eligibility, and submit a request after the customer confirms. A submitted
+refund request is only recorded; this application does not send money.
 
+## What you need
 
-.env looks like :- 
-DEEPGRAM_API_KEY=
-GROQ_API_KEY=
+- Python 3.11
+- A PostgreSQL database (the setup instructions use Supabase)
+- A Groq API key
+- A Deepgram API key for voice calls
+
+## Set up on Windows
+
+Open PowerShell in the project folder:
+
+```powershell
+cd "W:\voice agent"
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+Create a `.env` file in the project folder and add your own values:
+
+```dotenv
+DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DATABASE
+BACKEND_API_URL=http://127.0.0.1:8000
+GROQ_API_KEY=your-groq-api-key
+DEEPGRAM_API_KEY=your-deepgram-api-key
+
+# Optional; these are the defaults used by the app.
 GROQ_MODEL=openai/gpt-oss-120b
-DATABASE_URL=""
-BACKEND_API_URL =http://127.0.0.1:8000
+DEEPGRAM_STT_MODEL=flux-general-en
+DEEPGRAM_TTS_MODEL=flux-meena-en
+```
 
-for running this project just call : uvicorn main:app --reload
+Use the connection string provided by your PostgreSQL host. If the password
+contains special characters, URL-encode them in the connection string. Keep
+`.env` private; it contains credentials.
+
+## Set up the database
+
+For a new, empty database, run `setup/schema.sql` in the database provider's SQL
+editor. Then, from the activated virtual environment, add the sample customers
+and orders:
+
+```powershell
+python seed.py
+```
+
+The seed script skips adding the sample data if it is already present.
+
+## Demo note
+
+The customer selector in the browser is for testing, not login. The customer ID
+is not proof of identity, so do not expose this app publicly until customer
+authentication is in place. The agent asks for confirmation before submitting a
+cancellation or refund request.
+
+## Start the application
+
+From the project folder, with the virtual environment activated:
+
+```powershell
+python -m uvicorn main:app --reload
+```
+
+Open the browser interface at <http://127.0.0.1:8000/app/>. The API docs are at
+<http://127.0.0.1:8000/docs>. Allow microphone access in the browser to speak
+with the agent. The frontend is served by FastAPI; no npm install is needed.
