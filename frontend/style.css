@@ -1,0 +1,180 @@
+/* The page is one timeline. Each row is one turn: what was said on the left,
+   what the system did for it on the right. */
+
+:root {
+  --paper: #ffffff;
+  --ink: #15181e;
+  --quiet: #5f6672;
+  --line: #dfe3e8;
+  --live: #0b6e4f;
+  --wait: #e0a100;
+  --problem: #b3261e;
+
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+/* Elements with the hidden attribute stay hidden, whatever display they have */
+[hidden] { display: none !important; }
+
+body {
+  max-width: 1080px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", sans-serif;
+}
+
+/* ---------- Top ---------- */
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 24px 0 16px;
+}
+
+h1 {
+  margin: 0 auto 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+label { color: var(--quiet); }
+
+.check { display: flex; align-items: center; gap: 8px; }
+.check input { width: 16px; height: 16px; accent-color: var(--ink); }
+
+select, input, button { font: inherit; color: inherit; }
+
+select, #message {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+button {
+  padding: 8px 20px;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+#call { min-width: 120px; background: var(--ink); color: var(--paper); }
+#call.in-call { background: var(--problem); border-color: var(--problem); }
+
+button:disabled, select:disabled { opacity: 0.5; cursor: default; }
+
+:focus-visible { outline: 3px solid var(--live); outline-offset: 2px; }
+
+#status {
+  margin: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--quiet);
+}
+
+#status.live { color: var(--live); }
+#status.problem { color: var(--problem); }
+
+/* ---------- Timeline ---------- */
+
+main { flex: 1; padding-bottom: 32px; }
+
+.turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  gap: 32px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.no-logs .turn { grid-template-columns: minmax(0, 1fr); }
+.no-logs .logs { display: none; }
+
+.said p { max-width: 60ch; margin: 0; overflow-wrap: anywhere; }
+
+.customer { font-size: 20px; line-height: 1.4; font-weight: 600; }
+.customer.partial { color: var(--quiet); font-weight: 400; }
+.agent { font-size: 18px; line-height: 1.5; }
+.filler { color: var(--quiet); }
+
+/* Not heard, because the customer interrupted */
+.unheard { color: var(--quiet); text-decoration: line-through; }
+
+/* The silence before the answer, drawn to scale: 100 px is one second */
+.wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  color: var(--quiet);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wait span:first-child {
+  height: 4px;
+  max-width: 70%;
+  background: var(--wait);
+}
+
+/* ---------- Logs ---------- */
+
+.logs { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+
+.logs > li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.logs .source, .logs .ms { color: var(--quiet); }
+.logs .ms { font-variant-numeric: tabular-nums; }
+.logs .error { color: var(--problem); }
+.logs .error .source { color: inherit; }
+.logs .text { overflow-wrap: anywhere; }
+
+.logs details { grid-column: 2 / -1; }
+.logs summary { cursor: pointer; color: var(--quiet); }
+
+pre {
+  max-height: 260px;
+  margin: 6px 0 0;
+  overflow: auto;
+  font: 12px/1.5 Consolas, ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Typing ---------- */
+
+#typing {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  padding: 16px 0 24px;
+  background: var(--paper);
+}
+
+#message { flex: 1; min-width: 0; }
+
+/* ---------- Phones: logs below what was said ---------- */
+
+@media (max-width: 760px) {
+  body { padding: 0 16px; }
+  h1 { flex-basis: 100%; }
+  .turn { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}

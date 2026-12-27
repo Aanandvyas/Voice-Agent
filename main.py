@@ -2,7 +2,8 @@
 main.py: the starting point of the API.
 
 Start it with:   uvicorn main:app --reload
-Try it at:       http://127.0.0.1:8000/docs   (FastAPI builds this page for us)
+Voice page:      http://127.0.0.1:8000/app/   (the files in frontend/)
+Try the API at:  http://127.0.0.1:8000/docs   (FastAPI builds this page for us)
 
 HOW ONE REQUEST TRAVELS THROUGH THE CODE
 ----------------------------------------
@@ -30,8 +31,10 @@ voice agent can also call the services directly, without going through HTTP.
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from database import engine
@@ -39,7 +42,8 @@ from routers import (
     orders,
     tracking,
     cancellations,
-    refunds
+    refunds,
+    voice
 )
 
 logger = logging.getLogger("uvicorn.error")
@@ -82,6 +86,13 @@ app.include_router(orders.router)
 app.include_router(tracking.router)
 app.include_router(cancellations.router)
 app.include_router(refunds.router)
+app.include_router(voice.router)
+
+# The voice page: sends the files in frontend/ to the browser as they are
+app.mount(
+    "/app",
+    StaticFiles(directory=Path(__file__).parent / "frontend", html=True)
+)
 
 
 # Simple check that the server is running. It does not touch the database.

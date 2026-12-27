@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support call</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <h1>Support call</h1>
+
+    <label>
+      Calling as
+      <select id="customer">
+        <option value="1">Asha (1001, 1004)</option>
+        <option value="2">Rohan (1002, 1007)</option>
+        <option value="3">Meera (1003)</option>
+        <option value="4">Kabir (1005)</option>
+        <option value="5">Divya (1006, 1008)</option>
+      </select>
+    </label>
+
+    <label class="check">
+      <input type="checkbox" id="show-logs" checked>
+      Show logs
+    </label>
+
+    <button id="call" type="button">Start call</button>
+  </header>
+
+  <!-- aria-live: screen readers read out new messages -->
+  <p id="status" role="status">Start a call, then talk. Headphones work best.</p>
+
+  <main id="timeline" aria-live="polite"></main>
+
+  <form id="typing" hidden>
+    <input id="message" autocomplete="off" maxlength="1000"
+           aria-label="Type a message" placeholder="Or type a message">
+    <button type="submit">Send</button>
+  </form>
+
+  <script src="app.js"></script>
+</body>
+</html>
