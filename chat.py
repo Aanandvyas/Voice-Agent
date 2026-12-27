@@ -58,6 +58,12 @@ async def main():
                     print("AGENT:", event["text"], flush=True)
                     continue
 
+                if event["error"]:
+                    print("  [AI model]", event["error"])
+
+                for item in event["guarded"]:
+                    print(f"  [stopped: {item['problem']}]", item["sentence"])
+
                 for tool in event["tools_used"]:
                     result = tool["result"]
                     print(

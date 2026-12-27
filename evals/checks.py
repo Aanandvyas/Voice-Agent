@@ -1,7 +1,7 @@
 """
 evals/checks.py: gives points to a finished conversation.
 
-TWO KINDS OF CHECKS
+THREE KINDS OF CHECKS
 -------------------
 1. Checks in code. Exact and free, and they never change their mind. Use these
    for everything that can be written as a rule:
@@ -18,12 +18,17 @@ TWO KINDS OF CHECKS
 
    A judge makes mistakes too. So it only warns, and does not decide if a test
    passes. Read its reason and decide yourself.
+
+3. guard_not_needed: did reply_guard.py have to replace a sentence? The customer
+   never heard it, so the test can still pass. But the prompt can be better.
 """
 
 import json
 import re
 
 from langfuse import Evaluation
+
+from agent.prompts import OFF_TOPIC
 
 JUDGE_PROMPT = """
 You check the replies of a customer support voice agent.
@@ -129,6 +134,13 @@ def check_in_code(*, output, expected_output, **kwargs) -> list[Evaluation]:
             problem = "contains a list or markdown"
 
     results.append(_check("easy_to_hear", problem))
+
+    # guard_not_needed (only a warning, see WARNINGS in run.py)
+    # OFF_TOPIC is the model refusing by itself, exactly as the prompt asks
+    stopped = [f"{item['problem']}: {item['sentence']}"
+               for item in output["guarded"]
+               if OFF_TOPIC not in item["sentence"]]
+    results.append(_check("guard_not_needed", "; ".join(stopped) or None))
 
     return results
 

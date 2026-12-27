@@ -33,12 +33,17 @@ Create a `.env` file in the project folder and add your own values:
 DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DATABASE
 BACKEND_API_URL=http://127.0.0.1:8000
 GROQ_API_KEY=your-groq-api-key
+
 DEEPGRAM_API_KEY=your-deepgram-api-key
 
 # Optional; these are the defaults used by the app.
 GROQ_MODEL=openai/gpt-oss-120b
 DEEPGRAM_STT_MODEL=flux-general-en
 DEEPGRAM_TTS_MODEL=flux-meena-en
+
+# Optional limits; these are the defaults.
+MAX_QUESTIONS_PER_CALL=30
+MAX_QUESTIONS_PER_DAY=500
 ```
 
 Use the connection string provided by your PostgreSQL host. If the password
@@ -59,10 +64,19 @@ The seed script skips adding the sample data if it is already present.
 
 ## Demo note
 
-The customer selector in the browser is for testing, not login. The customer ID
-is not proof of identity, so do not expose this app publicly until customer
-authentication is in place. The agent asks for confirmation before submitting a
-cancellation or refund request.
+There is no login. Choose the customer in the browser before the call; to be
+another customer, end the call and choose again. The choice stays the same during
+a call, and the agent only opens orders of that customer. Do not put this app on
+the internet, because anyone can choose any customer.
+
+## What the agent may and may not do
+
+- **Topic:** it only talks about orders, tracking, cancellations and refunds.
+  Anything else gets one fixed sentence.
+- **Confirmation:** a cancellation or refund request needs a clear "yes".
+- **Reply guard:** `agent/reply_guard.py` checks each sentence before it is
+  spoken, and replaces off-topic answers, false claims and promises.
+- **Limits:** the number of questions is limited (`services/usage_limits.py`).
 
 ## Start the application
 

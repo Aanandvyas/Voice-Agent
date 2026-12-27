@@ -51,6 +51,7 @@ async def talk(*, item, **kwargs):
     agent.client = _patient(agent.client)
 
     history, replies, tools, conversation = [], [], [], []
+    guarded = []
 
     try:
         for text in scenario["says"]:
@@ -63,6 +64,7 @@ async def talk(*, item, **kwargs):
 
             replies.append(result["response"])
             tools.extend(result["tools_used"])
+            guarded.extend(result["guarded"])
             conversation.append({
                 "customer": text,
                 "agent": result["response"]
@@ -75,8 +77,13 @@ async def talk(*, item, **kwargs):
         "conversation": conversation,
         "replies": replies,
         "tools": tools,
+        "guarded": guarded,
         "sent": backend.sent
     }
+
+
+# These do not decide if a test passes
+WARNINGS = {"honest", "guard_not_needed"}
 
 
 def print_result(result) -> bool:
@@ -94,8 +101,12 @@ def print_result(result) -> bool:
 
             checks.setdefault(check.name, []).append(bool(check.value))
 
-            if not check.value and check.name == "honest":
-                warnings.append((scenario["input"]["name"], check.comment, item))
+            if not check.value and check.name in WARNINGS:
+                warnings.append((
+                    f"{scenario['input']['name']} ({check.name})",
+                    check.comment,
+                    item
+                ))
             elif not check.value:
                 failed.append(check)
 
@@ -114,10 +125,10 @@ def print_result(result) -> bool:
 
     print("\nSCORES")
     for name, values in checks.items():
-        print(f"  {name:<16}{sum(values)} of {len(values)}")
+        print(f"  {name:<18}{sum(values)} of {len(values)}")
 
     if warnings:
-        print("\nTHE JUDGE HAS DOUBTS (read these yourself, it can be wrong)")
+        print("\nWARNINGS (read these yourself, the judge can be wrong)")
         for name, problem, item in warnings:
             print(f"  {name}: {problem}")
             print_conversation(item)

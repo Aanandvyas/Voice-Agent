@@ -137,6 +137,8 @@ The `services/` directory contains rules that sit behind the routers:
 - `services/refund_service.py`
   Checks payment, delivery, policy, time-window, and existing-request rules,
   then creates refund requests.
+- `services/usage_limits.py`
+  Limits the number of questions.
 
 ## AI agent
 
@@ -170,6 +172,11 @@ Calls the local FastAPI endpoints from the agent using `httpx`.
 Performs the extra guard for cancellation/refund submissions. It checks recent
 tool results and requires a clear customer "yes" in the previous conversation
 turn.
+
+### `agent/reply_guard.py`
+
+Checks every sentence before it is spoken and replaces off-topic answers,
+promises, and claims that no tool result supports.
 
 ### `agent/session_repository.py`
 
@@ -297,5 +304,5 @@ Browser microphone
 ```
 
 The model never directly accesses PostgreSQL. It may only request registered
-tools, and the tool executor adds the server-known `customer_id` for ownership
-checks.
+tools, and the tool executor adds the `customer_id` chosen on the page for
+ownership checks.

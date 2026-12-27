@@ -29,6 +29,10 @@ TWO WAYS TO USE IT
                    this for voice: speak each event as soon as it arrives.
     run()          waits and returns only the final result. Good for tests.
 
+Every sentence goes through reply_guard.py before it is spoken. If it had to
+replace one, result["guarded"] says which and why. If the AI model did not
+answer, result["error"] says why.
+
 The events of run_stream():
     {"type": "filler",   "text": ...}   "One moment...", a tool has started
     {"type": "sentence", "text": ...}   the next sentence of the reply
@@ -48,6 +52,7 @@ import os
 import json
 import asyncio
 import logging
+import re
 import time
 
 from dotenv import load_dotenv
@@ -56,6 +61,7 @@ from openai.types import CompletionUsage
 
 from agent import tracing
 from agent.prompts import SYSTEM_PROMPT
+from agent.reply_guard import check_sentence
 from agent.sentence_splitter import SentenceSplitter
 from agent.tool_definitions import TOOL_DEFINITIONS
 from agent.tool_executor import ToolExecutor
@@ -84,6 +90,30 @@ DEFAULT_FILLER = "One moment, please."
 # clock, it never jumps.
 def _ms_since(start: float) -> int:
     return round((time.perf_counter() - start) * 1000)
+
+
+# Turn an error of the AI model into one clear line for the logs. Groq says what
+# is wrong in its answer, for example which limit was reached and when it ends.
+def _explain(exc: Exception) -> str:
+
+    status = getattr(exc, "status_code", None)
+
+    if status is None:
+        return f"No answer from Groq: {type(exc).__name__}: {exc}"
+
+    body = getattr(exc, "body", None)
+    message = body.get("message") if isinstance(body, dict) else None
+
+    # The account ID does not have to be on the screen
+    message = re.sub(r" in organization `?org_\w+`?", "", message or str(exc))
+
+    hint = {
+        401: "The GROQ_API_KEY in .env is wrong. ",
+        404: "The GROQ_MODEL in .env does not exist. ",
+        429: "Groq limit reached. "
+    }.get(status, f"Groq error {status}. ")
+
+    return hint + message
 
 
 class AgentLoop:
@@ -298,6 +328,33 @@ class AgentLoop:
         })
 
         tools_used = []
+        guarded = []
+
+        # Check a sentence of the model. Returns what may be said, or None if
+        # there is nothing left to say.
+        def guard(sentence: str) -> str | None:
+
+            # The rest of a joke or poem must not be said either
+            if not tools_used and any(
+                item["problem"] == "off_topic" for item in guarded
+            ):
+                return None
+
+            safe, problem = check_sentence(sentence, messages)
+
+            if problem is None:
+                return sentence
+
+            logger.warning("Reply guard (%s) stopped: %s", problem, sentence)
+            turn.step("reply-guard", "guardrail", input=sentence).end(
+                {"problem": problem, "said_instead": safe}
+            )
+
+            # Do not say the same replacement twice in one turn
+            repeated = any(item["problem"] == problem for item in guarded)
+            guarded.append({"problem": problem, "sentence": sentence})
+
+            return None if repeated else safe
 
         # Build an event and note when the customer first heard something
         def speak(event_type: str, text: str):
@@ -316,7 +373,7 @@ class AgentLoop:
         # Every reply ends here, also when something went wrong. This way the
         # history always contains the real reply. (Fillers are not saved.)
         # messages[1:] leaves out the system prompt.
-        def finish(response: str):
+        def finish(response: str, error: str | None = None):
 
             messages.append({
                 "role": "assistant",
@@ -331,6 +388,8 @@ class AgentLoop:
                 "type": "done",
                 "response": response,
                 "tools_used": tools_used,
+                "guarded": guarded,
+                "error": error,
                 "conversation_history": messages[1:],
                 "timings": timings,
                 "trace_id": turn.trace_id
@@ -343,8 +402,10 @@ class AgentLoop:
             first_token_ms = None
 
             splitter = SentenceSplitter()
-            content = ""
+            content = ""      # what the model wrote
+            spoken = []       # what the customer hears of it
             tool_calls = {}
+            already_guarded = len(guarded)
 
             try:
                 with turn.recording():
@@ -383,7 +444,12 @@ class AgentLoop:
                             content += delta.content
 
                             for sentence in splitter.add(delta.content):
-                                yield speak("sentence", sentence)
+
+                                sentence = guard(sentence)
+
+                                if sentence:
+                                    spoken.append(sentence)
+                                    yield speak("sentence", sentence)
 
                         if delta.tool_calls:
 
@@ -407,7 +473,7 @@ class AgentLoop:
             # Covers timeouts, rate limits, a wrong API key and a connection
             # that breaks halfway. The customer gets a polite reply, and the
             # real error is written to the log.
-            except Exception:
+            except Exception as exc:
                 logger.exception("The AI model request failed")
 
                 apology = (
@@ -415,11 +481,10 @@ class AgentLoop:
                     "Please try again in a moment."
                 )
 
-                # An unfinished sentence was never spoken, so leave it out
-                spoken = content.removesuffix(splitter.buffer).strip()
-
+                # An unfinished sentence was never spoken, so it is not in the
+                # history either
                 yield speak("sentence", apology)
-                yield finish(f"{spoken} {apology}".strip())
+                yield finish(" ".join([*spoken, apology]), _explain(exc))
                 return
 
             timings["steps"].append({
@@ -431,7 +496,16 @@ class AgentLoop:
             last_sentence = splitter.finish()
 
             if last_sentence:
+                last_sentence = guard(last_sentence)
+
+            if last_sentence:
+                spoken.append(last_sentence)
                 yield speak("sentence", last_sentence)
+
+            # The history must contain what was said, not what was stopped.
+            # Otherwise the model would think that it made that promise.
+            if len(guarded) > already_guarded:
+                content = " ".join(spoken)
 
             # No tool calls, so this was the final reply
             if not tool_calls:

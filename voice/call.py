@@ -40,9 +40,11 @@ from fastapi import WebSocket, WebSocketDisconnect
 from agent import tracing
 from agent.agent_loop import AgentLoop
 from agent.backend_client import BackendClient
+from agent.prompts import OFF_TOPIC
 from agent.session_repository import SessionRepository
 from agent.tool_executor import ToolExecutor
 from database import SessionLocal
+from services import usage_limits
 from voice.speech_to_text import SpeechToText
 from voice.text_to_speech import TextToSpeech
 
@@ -57,6 +59,14 @@ MAX_CALL_SECONDS = 15 * 60
 
 def _ms_since(start: float) -> int:
     return round((time.perf_counter() - start) * 1000)
+
+
+LIMIT_REACHED = {
+    "call": "We have talked for a while, so I have to end this call now. "
+            "You can call again. Goodbye.",
+    "day": "We are very busy today, so I have to end this call now. "
+           "Please try again tomorrow. Goodbye."
+}
 
 
 # What the agent said in one turn
@@ -85,6 +95,7 @@ class Call:
         self.tts = None
 
         self.customer_id = None
+        self.hang_up = asyncio.Event()  # we end the call ourselves
         self.session_id = None
         self.history = []
 
@@ -123,6 +134,8 @@ class Call:
         tasks = []
 
         try:
+            # The page says which customer is calling, once. It stays the same
+            # for the whole call: nothing that is said can change it.
             start = json.loads(await self.browser.receive_text())
             self.customer_id = start["customer_id"]
 
@@ -145,7 +158,7 @@ class Call:
             await self._say(GREETING, kind="greeting")
 
             async with asyncio.timeout(MAX_CALL_SECONDS):
-                await self._read_browser()
+                await self._until_the_end()
 
         except WebSocketDisconnect:
             pass
@@ -165,6 +178,52 @@ class Call:
 
         finally:
             await self._finish(tasks)
+
+    # Until the customer hangs up, or we do
+    async def _until_the_end(self):
+
+        reader = asyncio.create_task(self._read_browser())
+        stopper = asyncio.create_task(self.hang_up.wait())
+
+        try:
+            await asyncio.wait(
+                {reader, stopper},
+                return_when=asyncio.FIRST_COMPLETED
+            )
+
+            if reader.done():
+                reader.result()  # raises the error, if there was one
+            else:
+                await self._send({
+                    "type": "status",
+                    "state": "error",
+                    "text": "The call has ended. You can call again later."
+                })
+
+        finally:
+            reader.cancel()
+            stopper.cancel()
+            await asyncio.gather(reader, stopper, return_exceptions=True)
+
+    # Returns the limit that is reached, or None
+    def _limit_reached(self) -> str | None:
+
+        if self.turn > usage_limits.MAX_QUESTIONS_PER_CALL:
+            return "call"
+
+        if not usage_limits.questions_per_day.allow():
+            return "day"
+
+        return None
+
+    # Say goodbye, give the voice time to finish, and hang up
+    async def _say_goodbye(self, limit: str):
+
+        await self._log("Limit", f"Questions per {limit} reached", level="error")
+        await self._say(LIMIT_REACHED[limit], kind="goodbye")
+        await asyncio.sleep(9)
+
+        self.hang_up.set()
 
     async def _end_with_error(self, text: str):
         try:
@@ -310,6 +369,12 @@ class Call:
                 "text": text
             })
 
+            limit = self._limit_reached()
+
+            if limit:
+                await self._say_goodbye(limit)
+                return
+
             reply = Reply(turn=self.turn)
             self.reply = reply
 
@@ -365,6 +430,30 @@ class Call:
     async def _log_result(self, reply: Reply):
 
         result = reply.result
+
+        # The customer only hears an apology, so show the real reason here
+        if result["error"]:
+            await self._log(
+                "AI model",
+                result["error"],
+                turn=reply.turn,
+                level="error"
+            )
+
+        for item in result["guarded"]:
+
+            # The agent refused by itself, so nothing went wrong
+            if item["problem"] == "off_topic" and OFF_TOPIC in item["sentence"]:
+                await self._log("Topic", "Not about an order", turn=reply.turn)
+                continue
+
+            await self._log(
+                "Guard",
+                f"Stopped ({item['problem']}): {item['sentence']}",
+                turn=reply.turn,
+                level="error"
+            )
+
         tools = iter(result["tools_used"])
 
         for step in result["timings"]["steps"]:
