@@ -6,7 +6,7 @@ Try it at:       http://127.0.0.1:8000/docs   (FastAPI builds this page for us)
 
 HOW ONE REQUEST TRAVELS THROUGH THE CODE
 ----------------------------------------
-Example: POST /refunds/ORD-1004/requests?customer_id=1
+Example: POST /refunds/1004/requests?customer_id=1
 
     main.py       sends the request to the right router
       |
@@ -28,8 +28,13 @@ services/refund_service.py changes. If a query is slow, look in crud.py. The
 voice agent can also call the services directly, without going through HTTP.
 """
 
-from fastapi import FastAPI
+import logging
+from contextlib import asynccontextmanager
 
+from fastapi import FastAPI
+from sqlalchemy import text
+
+from database import engine
 from routers import (
     orders,
     tracking,
@@ -37,11 +42,37 @@ from routers import (
     refunds
 )
 
+logger = logging.getLogger("uvicorn.error")
+
+
+# Runs once: the part before yield when the server starts, the part after it
+# when the server stops.
+#
+# Opening the first database connection takes seconds. We do it here, so that
+# the first customer does not have to wait for it.
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        logger.info("Database connection is ready")
+
+    except Exception:
+        # Start anyway: the database may be back when the first request comes
+        logger.exception("Could not connect to the database")
+
+    yield
+
+    engine.dispose()
+
 
 app = FastAPI(
     title="Customer Support Voice Agent API",
     description="Backend APIs for customer support operations",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 

@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from crud import (
+    LOAD_REFUND,
     get_order_by_number,
     get_active_refund_policy,
     get_refund_requests_for_order,
@@ -62,7 +63,8 @@ def check_refund_eligibility(
     order = get_order_by_number(
         db,
         order_number,
-        customer_id
+        customer_id,
+        load=LOAD_REFUND
     )
 
     if not order:
@@ -201,7 +203,10 @@ def check_refund_eligibility(
             return {
                 "order_number": order.order_number,
                 "eligible": False,
-                "reason": "An active refund request already exists."
+                "reason": (
+                    "You have already asked for a refund on this order, "
+                    "and that request is still open."
+                )
             }
 
     # Step 8: Calculate previously completed refunds

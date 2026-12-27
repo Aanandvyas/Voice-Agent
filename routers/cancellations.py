@@ -20,7 +20,7 @@ See routers/orders.py for how FastAPI fills in the function arguments.
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from database import get_db
+from database import get_db, get_read_db
 
 from services.cancellation_service import (
     check_cancellation_eligibility,
@@ -49,7 +49,7 @@ router = APIRouter(
 def check_eligibility(
     order_number: str,
     customer_id: CustomerId,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_read_db)
 ):
     result = check_cancellation_eligibility(
         db,

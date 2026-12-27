@@ -5,12 +5,12 @@ Turns database objects into plain dictionaries that match OrderDetailsResponse
 in schemas.py. The keys must have the same names as the fields there.
 
 order.items, order.payments and so on come from the relationships in models.py.
-SQLAlchemy fetches them from the database the first time we use them.
+LOAD_ORDER_DETAILS fetches them together with the order, in one query.
 """
 
 from sqlalchemy.orm import Session
 
-from crud import get_order_by_number
+from crud import get_order_by_number, LOAD_ORDER_DETAILS
 
 
 def get_order_details(
@@ -22,7 +22,8 @@ def get_order_details(
     order = get_order_by_number(
         db,
         order_number,
-        customer_id
+        customer_id,
+        load=LOAD_ORDER_DETAILS
     )
 
     # None tells the router to answer 404

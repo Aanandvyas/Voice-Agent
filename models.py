@@ -21,6 +21,10 @@ HOW THE TABLES CONNECT
             ├── RefundRequest         also points to a Payment and a RefundPolicy
             └── CancellationRequest
 
+    Customer
+      └── ConversationSession           one customer has many chats with the agent
+            └── ConversationMessage     one chat has many messages
+
 WHO OWNS THE RULES
 ------------------
 The tables were created by the SQL schema, not by this file. These classes only
@@ -73,6 +77,8 @@ NAMING
     (payment.order).
 """
 
+import uuid
+
 from sqlalchemy import (
     CHAR,
     BigInteger,
@@ -81,12 +87,15 @@ from sqlalchemy import (
     Computed,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -185,11 +194,23 @@ class Order(Base):
         onupdate=func.now()
     )
 
-    # order.customer is one object. The other three are lists.
+    # order.customer is one object. The other three are lists, oldest first.
     customer = relationship("Customer", back_populates="orders")
-    items = relationship("OrderItem", back_populates="order")
-    payments = relationship("Payment", back_populates="order")
-    shipments = relationship("Shipment", back_populates="order")
+    items = relationship(
+        "OrderItem",
+        back_populates="order",
+        order_by="OrderItem.id"
+    )
+    payments = relationship(
+        "Payment",
+        back_populates="order",
+        order_by="Payment.id"
+    )
+    shipments = relationship(
+        "Shipment",
+        back_populates="order",
+        order_by="Shipment.id"
+    )
 
 
 # 3. ORDER ITEMS: the products inside an order
@@ -455,3 +476,114 @@ class CancellationRequest(Base):
     completed_at = Column(DateTime(timezone=True))
 
     order = relationship("Order")
+
+
+# 10. CONVERSATION SESSIONS: one chat between a customer and the voice agent
+# Stored in the database, so a chat survives when the server restarts. (The
+# dictionary in agent/session_manager.py is lost each time.)
+#
+# Careful with the word "session": this is a CHAT session. The "db" object from
+# database.py is a DATABASE session. They have nothing to do with each other.
+class ConversationSession(Base):
+    __tablename__ = "conversation_sessions"
+
+    # A UUID is a long random id, such as 7f3c9a52-... Unlike 1, 2, 3 it cannot
+    # be guessed, which matters because this id is sent to the caller.
+    #
+    # default= runs in Python, server_default= runs in the database. Write
+    # uuid.uuid4 without (): SQLAlchemy then calls it for every new row. With
+    # (), it would run once and give every session the same id.
+    session_id = Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4
+    )
+
+    # Who owns the chat. Always check this before showing any messages.
+    # ondelete="CASCADE": deleting a customer also deletes their chats.
+    # BigInteger, because customers.id is a BIGINT.
+    customer_id = Column(
+        BigInteger,
+        ForeignKey("customers.id", ondelete="CASCADE"),
+        nullable=False
+    )
+
+    status = Column(String(20), nullable=False, default="active")
+
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+    # Only changes when this row is updated. Adding a message creates a row in
+    # the other table, so our code must also update the session.
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+    # No default: our code must set it, for example now + 30 minutes. Nothing
+    # happens by itself at that time, so our code must also compare it with now.
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+    # session.messages is a list in the order of the chat.
+    # cascade="all, delete-orphan": deleting a session with db.delete() also
+    # deletes its messages, and so does removing a message from this list.
+    messages = relationship(
+        "ConversationMessage",
+        back_populates="session",
+        cascade="all, delete-orphan",
+        order_by="ConversationMessage.sequence_no"
+    )
+
+
+# 11. CONVERSATION MESSAGES: every message in a chat, one per row
+# Example: 0 user, 1 assistant (asks for a tool), 2 tool result, 3 assistant
+class ConversationMessage(Base):
+    __tablename__ = "conversation_messages"
+
+    # Rules that cover more than one column go in __table_args__. It must be a
+    # tuple, so keep the comma after the last item.
+    __table_args__ = (
+        # The same position cannot be used twice in one chat. If two messages
+        # are saved at the same moment, one gets an IntegrityError.
+        UniqueConstraint(
+            "session_id",
+            "sequence_no",
+            name="uq_session_sequence"
+        ),
+        # Makes loading one chat in order fast
+        Index(
+            "idx_conversation_messages_session",
+            "session_id",
+            "sequence_no"
+        ),
+    )
+
+    id = Column(BigInteger, primary_key=True)
+    session_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("conversation_sessions.session_id", ondelete="CASCADE"),
+        nullable=False
+    )
+
+    # Position in the chat: 0, 1, 2... Our code sets it. Do not sort by
+    # created_at instead: messages saved together get exactly the same time.
+    sequence_no = Column(Integer, nullable=False)
+
+    # The whole message as JSON, in the format the AI model expects. A text
+    # column could not keep tool calls. In Python it is a normal dict:
+    #     {"role": "user", "content": "Where is my order?"}
+    # Changing a value inside the dict is NOT noticed by SQLAlchemy. Assign a
+    # whole new dict instead.
+    message = Column(JSONB, nullable=False)
+
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    session = relationship("ConversationSession", back_populates="messages")

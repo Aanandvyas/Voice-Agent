@@ -16,10 +16,43 @@ change the query (this prevents SQL injection).
 """
 
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
-from models import Order, CancellationRequest, RefundPolicy, RefundRequest
+from sqlalchemy.orm import Session, joinedload
+from models import (
+    CancellationRequest,
+    Order,
+    RefundPolicy,
+    RefundRequest,
+    Shipment
+)
 from datetime import datetime, timezone
 from decimal import Decimal
+
+
+# FEWER TRIPS TO THE DATABASE
+# Normally SQLAlchemy fetches order.items, order.payments and so on one by one,
+# each with its own query, the first time we use them. The database is far away
+# (Supabase), so every trip costs time. joinedload fetches them in the same
+# query with a JOIN.
+#
+# Each list below holds what one service needs. If a service starts to use
+# another relationship, add it here. Forgetting it is not a bug, only slower.
+LOAD_SHIPMENTS = [joinedload(Order.shipments)]
+
+LOAD_TRACKING = [
+    joinedload(Order.shipments).joinedload(Shipment.tracking_events)
+]
+
+LOAD_REFUND = [
+    joinedload(Order.payments),
+    joinedload(Order.shipments)
+]
+
+LOAD_ORDER_DETAILS = [
+    joinedload(Order.customer),
+    joinedload(Order.items),
+    joinedload(Order.payments),
+    *LOAD_TRACKING
+]
 
 # Both the order number AND the customer must match. Someone else's order gives
 # None, the same as an order that does not exist, so we never reveal that it does.
@@ -27,13 +60,21 @@ def get_order_by_number(
         db:Session,
         order_number:str,
         customer_id:int,
-        lock:bool = False
+        lock:bool = False,
+        load:list | None = None
 ):
     query = db.query(Order).filter(
         Order.order_number == order_number,
         Order.customer_id == customer_id
     )
 
+    # load says what to fetch together with the order (see LOAD_ lists above)
+    if load:
+        query = query.options(*load)
+
+    # Do not combine lock with load. After waiting for a lock, PostgreSQL
+    # re-reads only the order, so the joined rows could be out of date.
+    #
     # lock=True (SELECT ... FOR UPDATE) makes a second request for the same
     # order wait until the first one is saved. Without it, two requests sent
     # at the same moment could both pass the "already exists" check.

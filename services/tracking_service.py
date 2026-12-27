@@ -6,7 +6,7 @@ is unknown, the value stays None and the agent should say that it is not known.
 """
 
 from sqlalchemy.orm import Session
-from crud import get_order_by_number
+from crud import get_order_by_number, LOAD_TRACKING
 
 
 def get_tracking_details(
@@ -15,7 +15,12 @@ def get_tracking_details(
     customer_id: int
 ):
     # Step 1: Find the order and verify ownership
-    order = get_order_by_number(db, order_number, customer_id)
+    order = get_order_by_number(
+        db,
+        order_number,
+        customer_id,
+        load=LOAD_TRACKING
+    )
 
     if not order:
         return None

@@ -11,7 +11,7 @@ See routers/orders.py for how FastAPI fills in the function arguments.
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from database import get_db
+from database import get_read_db
 from services.tracking_service import get_tracking_details
 from schemas import CustomerId, TrackingDetailsResponse
 
@@ -27,7 +27,7 @@ router = APIRouter(
 def fetch_tracking_details(
     order_number: str,
     customer_id: CustomerId,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_read_db)
 ):
     result = get_tracking_details(
         db,

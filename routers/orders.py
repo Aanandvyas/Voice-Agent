@@ -12,7 +12,7 @@ HOW FASTAPI FILLS IN THE FUNCTION ARGUMENTS
     customer_id     from the part after ?, because it is not in the path
     request         from the JSON body, because its type is a Pydantic schema
                     (see routers/refunds.py)
-    db              from get_db(), because of Depends. FastAPI opens the
+    db              from get_read_db(), because of Depends. FastAPI opens the
                     session before the function and closes it afterwards.
 
 response_model checks the answer and removes any field not in the schema.
@@ -24,7 +24,7 @@ number. Before going live, take it from a verified login instead.
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from database import get_db
+from database import get_read_db
 from services.order_service import get_order_details
 from schemas import CustomerId, OrderDetailsResponse
 
@@ -42,7 +42,7 @@ router = APIRouter(
 def fetch_order_details(
     order_number: str,
     customer_id: CustomerId,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_read_db)
 ):
     result = get_order_details(
         db,

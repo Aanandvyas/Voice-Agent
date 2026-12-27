@@ -16,6 +16,7 @@ Another process still has to cancel the order.
 from sqlalchemy.orm import Session
 
 from crud import (
+    LOAD_SHIPMENTS,
     get_order_by_number,
     get_latest_cancellation_request,
     create_cancellation_request
@@ -55,7 +56,8 @@ def check_cancellation_eligibility(
     order = get_order_by_number(
         db,
         order_number,
-        customer_id
+        customer_id,
+        load=LOAD_SHIPMENTS
     )
 
     if not order:
@@ -110,7 +112,10 @@ def check_cancellation_eligibility(
         return {
             "order_number": order.order_number,
             "eligible": False,
-            "reason": "A cancellation request already exists."
+            "reason": (
+                "You have already asked to cancel this order, "
+                "and that request is still open."
+            )
         }
 
     # Step 5: Order is eligible
